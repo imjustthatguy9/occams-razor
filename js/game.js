@@ -104,7 +104,7 @@ function setTarget(){
   h.start.set(h.len); job.m0=h.mode.slice();
   for(let i=0;i<n;i++){ const r=ROOTS[i], a=r.face?{l:job.beard?job.beard.cut(r.d):0}:job.cut.cut(r.d); const keep=a.l===KEEP; T.l[i]=Math.min(a.l,h.start[i]); T.m[i]=keep?h.mode[i]:a.m||0; if(!r.face&&T.l[i]>0) T.dye[i]=job.dye; }
   for(let i=0;i<n;i++){ if(h.start[i]<=0){ T.w[i]=0; continue; } const edge=ROOTS[i].nb.some(j=>Math.abs(T.l[j]-T.l[i])>.03&&h.start[j]>0); T.w[i]=(edge?.3:1)*(ROOTS[i].face?1.4:1); }
-  job.e0=Math.max(.2,errAll());
+  job.e0=Math.max(.2,errAll()); job.done=job.todo=0; for(let i=0;i<n;i++) if(h.start[i]>T.l[i]+.02) job.todo++;
 }
 const why=i=>{ // what is wrong with this hair: 0 fine, 1 too long, 2 too short, 3 style or colour
   const h=who.F.hair,T=job.T,l=h.len[i],t=T.l[i],e=clamp((Math.abs(l-t)-.02)/(.06+.4*t));
@@ -173,7 +173,7 @@ function work(d,dt,moved){
     else if(tool==="dye"){ if(!ROOTS[i].face&&h.dye[i]!==v){ h.dye[i]=v; n++; } }
     else if(h.len[i]<h.start[i]){ h.len[i]=Math.min(h.start[i],h.len[i]+dt*.55); if(h.len[i]>=h.start[i]) h.setMode(i,job.m0[i]); n++; }
   }
-  if(n) h.dirty=true; return n;
+  if(n){ h.dirty=true; if(tool==="clip"||tool==="sc") job.done+=n; } return n;
 }
 const ptr={x:0,y:0,down:0,over:false}, touches=new Map(); let lastD=null, dragX=0, dragY=0;
 const C=$("c");
@@ -246,15 +246,19 @@ function burst(big,label,n,j=job){ // n: change in tips, 0 for words only
   if(n>0){ const m=Math.min(n,10); let left=m; setTimeout(()=>{ for(let i=0;i<m;i++) fly([x,y],to,i,false,()=>{ left--; SND.ching(m-left); if(j===job&&!j.billed) setPot(potOf(j)-Math.round(left*n/m),1); }); },480); }
   else { setPot(pot,-1); for(let i=0;i<-n;i++) fly(to,null,i,true); }
 }
+// Small talk is earned by cutting: ASK_EVERY is the share of the haircut to cut before each question.
+const ASK_EVERY=.35, ASK_GAP=9, ASK_MAX=2;
+const cutEnough=me=>new Promise(r=>{ const from=me.done; let t=0; ticks.add(function f(dt){ t+=dt; if(!cutting||job!==me||(t>=ASK_GAP&&me.done-from>=me.todo*ASK_EVERY)){ ticks.delete(f); r(); } }); });
 async function smallTalk(){
-  const mine=job.g.qs.slice(), me=job; let n=0; await wait(2.2);
-  while(cutting&&job===me&&n<5){
+  const mine=job.g.qs.slice(), me=job; let n=0;
+  while(n<ASK_MAX){
+    await cutEnough(me); if(!cutting||job!==me) return;
     const q=n%2===1&&mine.length?mine.splice(Math.floor(Math.random()*mine.length),1)[0]:bag(TALK.any,"a"); n++;
     const r=await question(q,S.own.coffee?26:17); if(r==="gone"||!cutting) return;
     if(r==="crazy"){ me.crazy++; me.streak=(me.streak||0)+1; chatLook("liked",`${NICK()} loved that`); burst("+5",["Crazy!","Unhinged!","Unstoppable!","Seek help!","Legend!"][Math.min(4,me.streak-1)],5); SND.good(); say(me.crazy===2?me.g.wow:pick(TALK.crazyReact),me.late?"mad":Math.random()<.5?"wow":"happy"); }
     else if(r==="dull"){ me.dull++; me.streak=0; chatLook("bored",`${NICK()} is bored`); burst("−3","Too normal",-3); SND.meh(); say(pick(TALK.boringReact),"flat"); }
     else { me.quiet++; me.streak=0; chatLook("bored","You said nothing"); burst("−2","Awkward",-2); SND.meh(); say(pick(TALK.silentReact),"flat"); }
-    if(r==="quiet") $("choices").replaceChildren(); await wait(2.8); if(!cutting) return; show("chat",false); who.F.mood=me.late?"mad":"ok"; await wait(4.5);
+    if(r==="quiet") $("choices").replaceChildren(); await wait(2.8); if(!cutting) return; show("chat",false); who.F.mood=me.late?"mad":"ok";
     if(me.late&&!me.nag&&cutting){ me.nag=1; show("chat"); show("clock",false); show("tip",false); $("choices").replaceChildren(); chatLook("bored",`${NICK()} is getting impatient`); say(pick(TALK.slow),"mad"); await wait(2.5); if(!cutting) return; show("chat",false); await wait(2); }
   }
 }

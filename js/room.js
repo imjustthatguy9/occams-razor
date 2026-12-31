@@ -48,7 +48,7 @@ const TOOLS=[
   {id:"jar",name:"Bigger tip jar",price:160,info:"All tips are 40% larger."}
 ];
 
-const R={W:15,D:9,H:6.6,items:{}};
+const R={W:15,D:9,H:10,items:{}};
 function buildRoom(scene){
   const G=R.G=new THREE.Group(); scene.add(G); const {W,D,H}=R, bz=-3.6;
   R.floorM=mat("#ffffff",{roughness:.45}); const fl=mesh(new THREE.PlaneGeometry(W,D+4),R.floorM,0,0,bz+(D+4)/2,G); fl.rotation.x=-Math.PI/2; fl.castShadow=false;
@@ -108,14 +108,14 @@ function buildDecor(G,bz){
   add("juke",g=>{ g.position.set(-6.7,0,-.8); g.rotation.y=Math.PI/2-.15; box(1.5,1.7,.8,"#7a2a14",0,.85,0,g); const a=cyl(.75,.75,.8,"#7a2a14",0,1.7,0,g,36); a.rotation.x=Math.PI/2; const m=R.jukeM=mat("#ff5a4d",{emissive:"#ff3d2e",emissiveIntensity:.9}); mesh(new THREE.TorusGeometry(.62,.07,10,36,Math.PI),m,0,1.7,.42,g); for(const s of [-1,1]) cyl(.07,.07,1.3,mat("#ffd23e",{emissive:"#ff9d00",emissiveIntensity:.8}),s*.62,1.05,.42,g); box(.95,.5,.04,mat("#fff1c9",{emissive:"#6a4a10"}),0,1.7,.41,g); for(let i=0;i<5;i++) box(.07,.75,.05,gold,-.36+i*.18,.7,.42,g); });
   add("skel",g=>{ g.position.set(5.45,1.15,bz+.7); const w="#f3ead6"; cyl(.06,.06,.95,w,0,.55,0,g); for(let i=0;i<4;i++){ const r=mesh(new THREE.TorusGeometry(.27-i*.02,.035,6,20),w,0,.95-i*.15,.04,g); r.rotation.x=Math.PI/2; r.scale.y=.7; } ball(.18,w,0,.08,0,g).scale.y=.6; const h=R.skelH=new THREE.Group(); h.position.set(0,1.4,0); g.add(h); ball(.33,w,0,.06,0,h); box(.34,.18,.3,w,0,-.22,.08,h); for(const s of [-1,1]){ ball(.09,"#1b1416",s*.13,.04,.26,h); const t=cyl(.05,.05,.6,w,s*.17,.05,.32,g); t.rotation.x=Math.PI/2; cyl(.05,.05,.85,w,s*.17,-.4,.62,g); const a=cyl(.045,.045,.8,w,s*.34,.68,.14,g); a.rotation.set(-.4,0,s*.2); box(.14,.08,.3,w,s*.17,-.86,.72,g); } const n=box(.75,.5,.03,mat("#fff",{map:canvasTex(150,100,x=>{x.fillStyle="#fffdf6";x.fillRect(0,0,150,100);x.fillStyle="#1b2a52";x.fillRect(10,12,130,14);for(let i=0;i<4;i++)x.fillRect(10,38+i*14,130-i*16,5);})}),0,.45,.5,g); n.rotation.x=-.5; });
   add("arcade",g=>{ g.position.set(6.5,0,1.8); g.rotation.y=-Math.PI/2+.1; box(1.25,1.2,1.0,"#2450b8",0,.6,0,g); box(1.25,1.7,.7,"#2450b8",0,2.0,-.15,g); const s=box(1.0,.85,.05,new THREE.MeshBasicMaterial({map:canvasTex(160,136,x=>{x.fillStyle="#0c1238";x.fillRect(0,0,160,136);x.fillStyle="#ffd23e";x.font="24px 'Lilita One',sans-serif";x.textAlign="center";x.fillText("TAX",80,34);x.fillText("SIMULATOR",80,60);x.fillStyle="#fff";x.font="13px sans-serif";x.fillText("Insert receipt",80,112);})}),0,1.95,.21,g); s.rotation.x=-.12; box(1.2,.36,.12,mat("#ffc42e",{emissive:"#8a5a00"}),0,2.66,.22,g); const p=box(1.2,.08,.55,"#1b2a52",0,1.28,.38,g); p.rotation.x=.15; cyl(.03,.03,.22,"#ddd",-.3,1.42,.4,g); ball(.08,"#d7263d",-.3,1.55,.4,g); for(let i=0;i<3;i++) cyl(.06,.06,.06,["#35b24a","#ffc42e","#ff6fb5"][i],.1+i*.17,1.36,.4,g); });
-  add("disco",g=>{ g.position.set(2.6,5.4,.2); cyl(.02,.02,1.4,"#cfd6e0",0,1,0,g); const b=R.discoB=mesh(new THREE.SphereGeometry(.5,18,12),new THREE.MeshStandardMaterial({color:"#eef3fb",metalness:.35,roughness:.15,flatShading:true,emissive:"#5a6a90"}),0,0,0,g); R.discoL=["#ff4d8d","#4dc3ff","#ffe14d"].map((c,i)=>{ const l=new THREE.PointLight(c,0,16,1.2); G.add(l); return l; }); });
+  add("disco",g=>{ g.position.set(2.6,5.4,.2); cyl(.02,.02,6,"#cfd6e0",0,3.3,0,g); const b=R.discoB=mesh(new THREE.SphereGeometry(.5,18,12),new THREE.MeshStandardMaterial({color:"#eef3fb",metalness:.35,roughness:.15,flatShading:true,emissive:"#5a6a90"}),0,0,0,g); R.discoL=["#ff4d8d","#4dc3ff","#ffe14d"].map((c,i)=>{ const l=new THREE.PointLight(c,0,16,1.2); G.add(l); return l; }); });
   add("dino",g=>{ g.position.set(6.9,4.3,-1.2); g.rotation.y=-Math.PI/2+.3; const d="#5fae4e"; box(1.5,1.5,.12,"#6f421d",0,0,-.3,g); const n=cyl(.4,.55,.8,d,0,0,.1,g); n.rotation.x=Math.PI/2-.2; const h=ball(.55,d,0,.25,.7,g); h.scale.set(.85,.8,1.1); const s=box(.72,.34,.95,d,0,.24,1.3,g); const j=box(.62,.14,.85,"#4b9440",0,-.12,1.22,g); j.rotation.x=.22; for(let i=0;i<5;i++) for(const k of [-1,1]){ const t=mesh(new THREE.ConeGeometry(.045,.15,6),"#fff",k*.3,.03,.95+i*.17,g); t.rotation.x=Math.PI; } for(const k of [-1,1]){ ball(.12,"#ffd23e",k*.4,.52,.85,g); ball(.06,"#111",k*.47,.53,.92,g); } const w=ball(.3,"#ffd23e",0,.78,.55,g); w.scale.set(1.5,.8,1.2); });
 }
 
 const SKIN_CACHE={};
 function applyShop(S){
   const w=WALLS.find(a=>a.id===S.wall)||WALLS[0], f=FLOORS.find(a=>a.id===S.floor)||FLOORS[0], c=CHAIRS.find(a=>a.id===S.chair)||CHAIRS[0];
-  const wt=SKIN_CACHE[w.id]??=[canvasTex(256,256,w.draw,9,4),canvasTex(256,256,w.draw,8,4)];
+  const wt=SKIN_CACHE[w.id]??=[canvasTex(256,256,w.draw,9,6),canvasTex(256,256,w.draw,8,6)];
   R.wallM.map=wt[0]; R.wallS.map=wt[1]; R.wallM.needsUpdate=R.wallS.needsUpdate=true;
   R.floorM.map=SKIN_CACHE[f.id]??=f.tex(); R.floorM.needsUpdate=true;
   R.seatM.color.set(c.seat); R.metM.color.set(c.metal); R.throne.visible=!!c.throne; R.back.visible=!c.throne;

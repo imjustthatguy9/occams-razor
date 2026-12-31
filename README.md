@@ -1,4 +1,4 @@
-# Crazy good cuts
+# occams-razor
 
 A 3D barber game in plain HTML and three.js. Open `index.html` in a browser: no build step, no server.
 
@@ -7,6 +7,8 @@ A 3D barber game in plain HTML and three.js. Open `index.html` in a browser: no 
 - They make small talk while you work. Two answers are normal, one is unhinged. Pick the unhinged one for tips.
 - At the end they ask how you're so good (or why it's so bad). Same rule.
 - Good cuts earn coins, bad cuts lose them. Spend coins on tools, decor, walls, floors, chairs and the sign.
+
+Works upright on a phone and on wide screens; the layout switches by itself.
 
 **Controls:** drag on hair to cut, drag beside the head or use the arrow keys to turn the chair, 1 / 2 / 3 to answer.
 

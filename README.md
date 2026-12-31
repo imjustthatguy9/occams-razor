@@ -1,4 +1,4 @@
-# occams-razor
+# Occam's Razor
 
 A 3D barber game in plain HTML and three.js. Open `index.html` in a browser: no build step, no server.
 

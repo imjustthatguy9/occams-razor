@@ -55,10 +55,10 @@ function frame(){ // where the camera wants to be for the current mode
   else if(mode==="ask"){ const b=$("ask").getBoundingClientRect(); const free=b.height?b.top:H*.6; aim([0,3.5,clamp(2.2*H/Math.max(120,free-60)/.77,3.4,9)],[0,3.0,0],0,(H-free)/2-10); }
   else if(mode==="final"){ const free=H-Math.max(210,$("chat").offsetHeight+30); aim([0,3.35,clamp(1.9*H/Math.max(120,free-40)/.77,3.2,8)],[0,3.12,0],0,(H-free)/2-10); }
   else if(mode==="cut"){
-    const d=$("dock").getBoundingClientRect(), narrow=W<900, l=narrow?0:364, r=narrow?W:W-$("ref").offsetWidth-24, t=64, b=d.top-(narrow?218:12);
+    const d=$("dock").getBoundingClientRect(), narrow=W<900, l=narrow?0:364, r=narrow?W:W-$("ref").offsetWidth-24, t=64, b=d.top-(narrow?($('chat').hidden?232:Math.max(232,$('chat').offsetHeight+22)):12);
     const fw=r-l, fh=Math.max(150,b-t), dist=1.72*H/(2*Math.tan(cam.fov/2*Math.PI/180))/Math.min(fh,fw*(narrow?.86:.95)), cx=(l+r)/2-(narrow?W*.07:0), cy=t+fh/2;
     aim([0,HEADW.y+Math.sin(pitch)*dist,Math.cos(pitch)*dist],[HEADW.x,HEADW.y,0],cx-W/2,H/2-cy,7);
-    for(const [id,x] of [["sl",l+36],["sr",r-36]]){ $(id).style.left=x+"px"; $(id).style.top=(narrow?b-26:cy)+"px"; }
+    const rf=$("ref").getBoundingClientRect(), rx=narrow&&rf.bottom>b-56?rf.left-34:r-36; for(const [id,x] of [["sl",l+36],["sr",rx]]){ $(id).style.left=x+"px"; $(id).style.top=(narrow?b-26:cy)+"px"; }
     $("hint").style.bottom=(H-b+(narrow?4:16))+"px"; $("hint").style.left=cx+"px";
   }
   else if(mode==="shop"){ const side=W>=600; const w=side?$("shop").offsetWidth+12:0; aim([0,4,(side?11.5*Math.max(1,1.45/((W-w)/H)):11.5)],[0,2.9,-1],-w/2,side?0:H*.28,2.4); goal.p.z=Math.min(goal.p.z,17); }
@@ -174,7 +174,7 @@ C.addEventListener("pointermove",e=>{ if(mode!=="cut") return; ptr.over=true; if
 const lift=e=>{ speed=1; touches.delete(e.pointerId); if(!touches.size){ ptr.down=0; lastD=null; } if(e.pointerType!=="mouse") ptr.over=false; };
 C.addEventListener("pointerup",lift); C.addEventListener("pointercancel",lift); C.addEventListener("pointerleave",()=>{ if(!ptr.down) ptr.over=false; }); C.addEventListener("contextmenu",e=>e.preventDefault());
 const keys={}; let turning=0;
-addEventListener("keydown",e=>{ if(e.target.tagName==="INPUT") return; keys[e.key]=1; if(/^[123]$/.test(e.key)) $("choices").children[e.key-1]?.click(); if(mode==="cut"&&e.key.startsWith("Arrow")) e.preventDefault(); });
+addEventListener("keydown",e=>{ if(e.target.tagName==="INPUT") return; keys[e.key]=1; if(/^[123]$/.test(e.key)) $("chat").classList.contains("asking")&&$("choices").children[e.key-1]?.click(); if(mode==="cut"&&e.key.startsWith("Arrow")) e.preventDefault(); });
 addEventListener("keyup",e=>{ delete keys[e.key]; }); addEventListener("blur",()=>{ for(const k in keys) delete keys[k]; turning=0; });
 for(const [id,s] of [["sl",-1],["sr",1]]){ const b=$(id); b.onpointerdown=e=>{ turning=s; b.setPointerCapture(e.pointerId); }; b.onpointerup=b.onpointercancel=()=>turning=0; b.onclick=e=>{ if(e.detail===0) yawT+=s*.6; }; }
 $("topv").onclick=()=>{ const up=pitchT<.7; pitchT=up?1.25:.12; };
@@ -204,26 +204,50 @@ function cutTick(dt){
 // ---------- Talking ----------
 const bag=(list,key)=>{ let L=list.map((q,i)=>key+i).filter(k=>!S.seen.includes(k)); if(!L.length){ S.seen=S.seen.filter(k=>!k.startsWith(key)); L=list.map((q,i)=>key+i); } const k=pick(L); S.seen.push(k); return list[+k.slice(key.length)]; };
 let cancel=null;
-function say(t,mood){ $("chatN").textContent=who.g.name; $("line").textContent=t; who.F.talk=Math.max(.5,SND.voice(t,who.g.pitch)||t.length*.02); if(mood) who.F.mood=mood; }
+function say(t,mood){ $("line").textContent=t; who.F.talk=Math.max(.5,SND.voice(t,who.g.pitch)||t.length*.02); if(mood) who.F.mood=mood; }
+const NICK=()=>who.g.nick||who.g.name.split(/[ ,_]/)[0];
+function chatLook(k,title){ const c=$("chat"); c.classList.remove("asking","hurry","liked","bored"); void c.offsetWidth; if(k) c.classList.add(k); $("chatN").textContent=title[0].toUpperCase()+title.slice(1); }
 function question(q,limit){ // resolves to crazy | dull | quiet | gone
   return new Promise(done=>{
-    show("chat"); say(q.q,job.late?"mad":"ok"); const all=[...q.n.map(t=>[t,0]),[q.c,1]]; for(let i=2;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [all[i],all[j]]=[all[j],all[i]]; }
-    const strike=S.own.book?pick(all.filter(a=>!a[1])):null; let over=false, t=limit||1;
-    const end=(r,b)=>{ if(over) return; over=true; ticks.delete(clock); cancel=null; if(b) b.className=r==="crazy"?"yes":"bad"; for(const x of $("choices").children) x.disabled=x!==b; done(r); };
-    $("choices").replaceChildren(...all.map(a=>{ const b=document.createElement("button"); b.textContent=a[0]; if(a===strike){ b.className="no"; b.disabled=true; } b.onclick=()=>end(a[1]?"crazy":"dull",b); return b; }));
-    show("time",!!limit); const clock=dt=>{ if(!limit) return; t-=dt; $("tm").style.width=clamp(t/limit)*100+"%"; if(t<=0) end("quiet"); }; ticks.add(clock); cancel=()=>end("gone");
+    const all=[...q.n.map(t=>[t,0]),[q.c,1]]; for(let i=2;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [all[i],all[j]]=[all[j],all[i]]; }
+    const strike=S.own.book?pick(all.filter(a=>!a[1])):null; let over=false, t=limit||1, sec=-1;
+    show("chat"); chatLook("asking",`Answer ${NICK()}!`); show("tip",S.served<3); show("clock",!!limit); SND.ask(); say(q.q,job.late?"mad":"ok");
+    const end=(r,b)=>{ if(over) return; over=true; ticks.delete(clock); cancel=null; show("clock",false); show("tip",false); if(b){ b.className=r==="crazy"?"yes":"bad"; b.disabled=true; b.querySelector("kbd").remove(); b.style.paddingLeft="14px"; b.firstChild.textContent=`You: “${b.firstChild.textContent}”`; $("choices").replaceChildren(b); } done(r); };
+    $("choices").replaceChildren(...all.map((a,i)=>{ const b=document.createElement("button"), k=document.createElement("kbd"), s=document.createElement("span"); k.textContent=i+1; s.textContent=a[0]; b.append(k,s); if(a===strike){ b.className="no"; b.disabled=true; } b.onclick=()=>end(a[1]?"crazy":"dull",b); return b; }));
+    const clock=dt=>{ if(!limit) return; t-=dt; $("clock").style.setProperty("--p",clamp(t/limit)); const n=Math.max(0,Math.ceil(t)); if(n!==sec){ sec=n; $("tm").textContent=n; if(n<=5&&n>0){ $("chat").classList.add("hurry"); SND.tick(); who.F.mood="flat"; } } if(t<=0) end("quiet"); }; ticks.add(clock); cancel=()=>end("gone");
   });
+}
+
+// ---------- Tip effects ----------
+const STAR=n=>Array.from({length:n*2},(_,i)=>{ const a=i/n*Math.PI, r=i%2?37:50; return (50+Math.sin(a)*r).toFixed(1)+","+(50-Math.cos(a)*r).toFixed(1); }).join(" ");
+const potOf=j=>j.crazy*5-j.dull*3-j.quiet*2+(j.extra||0);
+function setPot(v,hit){ const p=$("pot"); p.hidden=v==null||(!v&&!hit); if(v==null) return; p.textContent=(v<0?"−":"+")+Math.abs(v); p.className=v<0?"neg":""; if(hit&&!calm) $("coins").animate([{transform:"scale(1)"},{transform:hit>0?"scale(1.16) rotate(-2deg)":"translateX(-6px)"},{transform:hit>0?"scale(1)":"translateX(6px)"},{transform:"none"}],{duration:220}); }
+function fly(from,to,i,down,land){ // one coin: hop out, then swoop to the target (or drop off the screen)
+  const c=document.createElement("i"); c.className="coin fly"; $("fx").append(c); const a=(i*2.4)%6.28, hop=[from[0]+Math.cos(a)*62,from[1]+Math.sin(a)*46-24], at=(p,s,r)=>({transform:`translate(${p[0]}px,${p[1]}px) scale(${s}) rotateY(${r}deg)`});
+  const k=down?[{...at(from,.6,0),easing:"ease-out"},{...at([from[0]+18+i*24,from[1]-14],1.1,200),easing:"cubic-bezier(.5,0,1,.6)"},{...at([from[0]+40+i*38,from[1]+H*.6],.9,900),opacity:0}]:[{...at(from,.2,0),easing:"cubic-bezier(.1,.8,.3,1)"},{...at(hop,1.35,180),offset:.38,easing:"cubic-bezier(.6,0,.8,.6)"},{...at(to,.75,720)}];
+  c.animate(k,{duration:down?1000:760,delay:i*65,fill:"both"}).onfinish=()=>{ c.remove(); land?.(); };
+}
+function burst(big,label,n,j=job){ // n: change in tips, 0 for words only
+  const v=V3(0,4.05,0).project(cam), x=clamp((v.x+1)/2*W,100,W-100), y=clamp((1-v.y)/2*H,130,H*.5), good=n>0||n===0&&big==="Ha!", d=document.createElement("div"); d.className="burst"+(good?"":" neg");
+  d.innerHTML=`<svg viewBox="0 0 100 100"><polygon points="${STAR(good?16:11)}" fill="${good?"#a81529":"#1b2a52"}" transform="translate(2 4)"/><polygon class="spin1" points="${STAR(good?16:11)}" fill="${good?"#ffc42e":"#d7263d"}"/>${good?`<polygon points="${STAR(16)}" fill="#fff3c9" transform="translate(9 9) scale(.82)"/>`:""}</svg><div><b></b><span></span></div>`;
+  const b=d.querySelector("b"); b.textContent=big; if(big.length>3) b.style.fontSize="38px"; d.querySelector("span").textContent=label; $("fx").append(d);
+  const T=(s,r,dx=0,dy=0)=>`translate(${x+dx}px,${y+dy}px) scale(${s}) rotate(${r}deg)`, quiet=calm;
+  d.animate(quiet?[{transform:T(1,0),opacity:1},{transform:T(1,0),opacity:1,offset:.85},{transform:T(1,0),opacity:0}]:good?[{transform:T(0,-40),opacity:1},{transform:T(1.25,8),offset:.13},{transform:T(.94,-5),offset:.2},{transform:T(1,-4),offset:.27},{transform:T(1.04,-2),opacity:1,offset:.78},{transform:T(.2,24),opacity:0}]:[{transform:T(2.1,10),opacity:0},{transform:T(.92,-6),opacity:1,offset:.1},{transform:T(1,-6,-9),offset:.15},{transform:T(1,-6,9),offset:.2},{transform:T(1,-6,-5),offset:.25},{transform:T(1,-6),offset:.3},{transform:T(1,-6),opacity:1,offset:.75},{transform:T(.9,-14,0,70),opacity:0}],{duration:good?1700:1500,fill:"both"}).onfinish=()=>d.remove();
+  if(!n) return; const pot=potOf(j), r=$("coins").getBoundingClientRect(), to=[r.left+22,r.top+r.height/2];
+  if(quiet){ setPot(pot); return; }
+  if(n>0){ const m=Math.min(n,10); let left=m; setTimeout(()=>{ for(let i=0;i<m;i++) fly([x,y],to,i,false,()=>{ left--; SND.ching(m-left); if(j===job&&!j.billed) setPot(potOf(j)-Math.round(left*n/m),1); }); },480); }
+  else { setPot(pot,-1); for(let i=0;i<-n;i++) fly(to,null,i,true); }
 }
 async function smallTalk(){
   const mine=job.g.qs.slice(), me=job; let n=0; await wait(2.2);
   while(cutting&&job===me&&n<5){
     const q=n%2===1&&mine.length?mine.splice(Math.floor(Math.random()*mine.length),1)[0]:bag(TALK.any,"a"); n++;
     const r=await question(q,S.own.coffee?26:17); if(r==="gone"||!cutting) return;
-    if(r==="crazy"){ me.crazy++; toast("+5 tip"); SND.coin(); say(me.crazy===2?me.g.wow:pick(TALK.crazyReact),me.late?"mad":Math.random()<.5?"wow":"happy"); }
-    else if(r==="dull"){ me.dull++; toast("Boring! −3",1); SND.meh(); say(pick(TALK.boringReact),"flat"); }
-    else { me.quiet++; toast("Awkward silence −2",1); SND.meh(); say(pick(TALK.silentReact),"flat"); }
-    if(r==="quiet") $("choices").replaceChildren(); show("time",false); await wait(2.4); if(!cutting) return; show("chat",false); who.F.mood=me.late?"mad":"ok"; await wait(4.5);
-    if(me.late&&!me.nag&&cutting){ me.nag=1; show("chat"); $("choices").replaceChildren(); say(pick(TALK.slow),"mad"); await wait(2.5); if(!cutting) return; show("chat",false); await wait(2); }
+    if(r==="crazy"){ me.crazy++; me.streak=(me.streak||0)+1; chatLook("liked",`${NICK()} loved that`); burst("+5",["Crazy!","Unhinged!","Unstoppable!","Seek help!","Legend!"][Math.min(4,me.streak-1)],5); SND.good(); say(me.crazy===2?me.g.wow:pick(TALK.crazyReact),me.late?"mad":Math.random()<.5?"wow":"happy"); }
+    else if(r==="dull"){ me.dull++; me.streak=0; chatLook("bored",`${NICK()} is bored`); burst("−3","Too normal",-3); SND.meh(); say(pick(TALK.boringReact),"flat"); }
+    else { me.quiet++; me.streak=0; chatLook("bored","You said nothing"); burst("−2","Awkward",-2); SND.meh(); say(pick(TALK.silentReact),"flat"); }
+    if(r==="quiet") $("choices").replaceChildren(); await wait(2.8); if(!cutting) return; show("chat",false); who.F.mood=me.late?"mad":"ok"; await wait(4.5);
+    if(me.late&&!me.nag&&cutting){ me.nag=1; show("chat"); show("clock",false); show("tip",false); $("choices").replaceChildren(); chatLook("bored",`${NICK()} is getting impatient`); say(pick(TALK.slow),"mad"); await wait(2.5); if(!cutting) return; show("chat",false); await wait(2); }
   }
 }
 
@@ -238,7 +262,7 @@ async function hatOff(P){ if(!P.hat) return; await tween(.5,k=>{ P.hat.position.
 const boot=(g)=>{ const P=makePerson(g); P.F.hair.fill(startHair(g)); scene.add(P.P); return P; };
 
 async function serve(){
-  mode="wide"; yaw=yawT=0; pitch=pitchT=.12; R.spin.rotation.y=0; sweep(); show("top"); show("who",false); coinUI();
+  mode="wide"; yaw=yawT=0; pitch=pitchT=.12; R.spin.rotation.y=0; sweep(); show("top"); show("who",false); setPot(null); coinUI();
   job=newJob(); who=boot(job.g); setTarget(); makePhoto(); const P=who;
   P.P.position.copy(DOOR).add(V3(0,0,-.55)); P.P.rotation.y=0; doorSwing(true); await wait(.35); await walk(P,DOOR.clone().add(V3(.5,0,1.2))); doorSwing(false); await walk(P,V3(-1.2,0,2.3)); await walk(P,V3(0,0,2.1)); await sit(P); 
   mode="ask"; P.F.mood="happy"; await hatOff(P);
@@ -256,9 +280,9 @@ async function serve(){
   yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw)); const y0=yaw, p0=pitch; await Promise.all([cape(P,false),tween(calm?.4:1.9,k=>{ const e=ease(k); yaw=yawT=lerp(y0,calm?0:Math.PI*2,e); pitch=pitchT=lerp(p0,.12,e); })]); yaw=yawT=0;
   $("pct").textContent=pct+"% match"; $("verdict").textContent=q>=.93?"Masterpiece":q>=.8?"Great cut":good?"Good cut":q>=.4?"Not what they asked for":"Absolute disaster"; show("score"); good?SND.good():SND.bad(); P.F.mood=good?"happy":q>=.4?"sad":"mad"; if(good) confetti(); await wait(1.9); show("score",false);
   // the big question
-  $("chat").classList.add("final"); const kind=good?"good":q>=.4?"off":"awful", r=await question(bag(TALK[kind],kind),0); await (async()=>{ P.F.mood=r==="crazy"?"wow":"flat"; await wait(.7); $("choices").replaceChildren();
+  $("chat").classList.add("final"); const kind=good?"good":q>=.4?"off":"awful", r=await question(bag(TALK[kind],kind),0); await (async()=>{ P.F.mood=r==="crazy"?"wow":"flat"; const c=r==="crazy"; if(good) job.extra=c?10:-5; chatLook(c?"liked":"bored",c?`${NICK()} ${good?"loved that":"is speechless"}`:`${NICK()} ${good?"is let down":"wants money back"}`); good?burst(c?"+10":"−5",c?"Legendary!":"Too normal",c?10:-5):burst(c?"Ha!":"Uh oh",c?"Smaller refund":"Bigger refund",0);
     if(r==="crazy"){ SND.coin(); say(good?pick([job.g.wow,"I KNEW it. Take my money.","That explains everything."]):pick(["...You know what, fair enough.","I'm too confused to be angry.","Oh. Well. When you put it like that."]),good?"happy":"wow"); }
-    else { SND.meh(); say(good?pick(["Oh. That's... a normal answer.","Huh. I thought there'd be more to it."]):pick(["That's it? That's your excuse?","I want some of my money back."]),good?"flat":"mad"); } await wait(2.3); })();
+    else { SND.meh(); say(good?pick(["Oh. That's... a normal answer.","Huh. I thought there'd be more to it."]):pick(["That's it? That's your excuse?","I want some of my money back."]),good?"flat":"mad"); } await wait(3); })();
   show("chat",false); $("chat").classList.remove("final"); show("ref",false); $("top").classList.remove("slim");
   // the bill
   const rows=[], add=(n,v)=>{ v=Math.round(v); if(v) rows.push([n,v]); return v; }; let sum=0;
@@ -266,14 +290,16 @@ async function serve(){
   let tips=job.crazy*5+(good&&r==="crazy"?10:0); sum+=add(`Crazy answers, ${job.crazy+(good&&r==="crazy"?1:0)}`,tips); const st=styleBonus(); if(tips&&st) sum+=add(`Shop style, +${st}%`,(tips+Math.max(0,job.pay*.5))*st/100); if(tips&&S.own.jar) sum+=add("Bigger tip jar",tips*.4);
   sum+=add(`Boring answers, ${job.dull+(good&&r==="dull"?1:0)}`,-(job.dull*3+(good&&r==="dull"?5:0))); sum+=add("Awkward silences",-job.quiet*2); if(job.late&&tips) sum+=add("Took too long",-tips/2);
   const before=S.coins; S.coins=Math.max(0,S.coins+sum); save();
-  $("billH").textContent=sum>=0?`You made ${sum}`:`You lost ${-sum}`; const nS=q>=.93?5:q>=.8?4:good?3:q>=.4?2:1;
+  job.billed=1; setPot(null); const head=v=>$("billH").textContent=sum>=0?`You made ${v}`:`You lost ${v}`; head(calm?Math.abs(sum):0); const nS=q>=.93?5:q>=.8?4:good?3:q>=.4?2:1;
   $("stars").innerHTML=[0,1,2,3,4].map(i=>`<svg viewBox="0 0 24 24"><path fill="${i<nS?"#ffc42e":"#dbe3f1"}" d="M12 2l3 6.6 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.2l1.5-7L2 9.4l7-.8z"/></svg>`).join(""); $("stars").setAttribute("aria-label",nS+" out of 5 stars");
   $("billL").replaceChildren(...rows.flatMap(([n,v])=>{ const a=document.createElement("dt"),b=document.createElement("dd"); a.textContent=n; b.textContent=(v>0?"+":"−")+Math.abs(v); if(v<0) b.className="neg"; return [a,b]; }));
   { const a=document.createElement("dt"),b=document.createElement("dd"); a.className=b.className="sum"; a.textContent="Coins now"; b.textContent=S.coins; $("billL").append(a,b); }
   mode="wide"; sum>0&&SND.coin();
   // leave
   scene.add(P.P); P.P.position.set(0,SIT,0); P.P.rotation.y=0; const leave=(async()=>{ await tween(.6,k=>{ const e=ease(k); P.P.position.set(0,lerp(SIT,0,e)+Math.sin(k*Math.PI)*.4,lerp(0,1.9,e)); P.pose(0,1-e,0); },1); await walk(P,V3(-2,0,2.2)); doorSwing(true); await walk(P,DOOR.clone().add(V3(0,0,-.5))); P.F.hair.dispose(); P.dispose(); await doorSwing(false); SHAKE.value=0; })();
-  show("bill"); tween(.7,k=>$("cn").textContent=Math.round(lerp(before,S.coins,k)));
+  [...$("stars").children].forEach((e,i)=>e.style.setProperty("--i",i)); [...$("billL").children].forEach((e,i)=>e.style.setProperty("--i",4+(i>>1)*2));
+  show("bill"); tween(calm?.01:1.1,k=>{ $("cn").textContent=Math.round(lerp(before,S.coins,k)); head(Math.round(Math.abs(sum)*k)); });
+  if(!calm&&sum){ const a=$("billH").getBoundingClientRect(), c=$("coins").getBoundingClientRect(), up=[a.left+a.width*.4,a.top+a.height/2], to=[c.left+22,c.top+c.height/2]; for(let i=0;i<Math.min(12,Math.abs(sum));i++) sum>0?fly(up,to,i,false,()=>{ SND.ching(i); $("coins").animate([{transform:"scale(1.12)"},{transform:"none"}],140); }):fly(to,null,i%6,true); }
   const shop=await new Promise(r=>{ $("next").onclick=()=>r(0); $("toShop").onclick=()=>r(1); }); show("bill",false); dropPhoto(); speed=4; await leave; speed=1; who=null; if(shop) await shopping();
 }
 function confetti(){ if(calm) return; for(let i=0;i<70;i++) setTimeout(()=>dropHair(V3((Math.random()-.5)*3.4,4.6+Math.random(),(Math.random()-.2)*1.6),new THREE.Color(pick(["#d7263d","#2467f0","#ffc42e","#ffffff","#ff6fb5"]))),i*12); }

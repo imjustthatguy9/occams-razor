@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crazy good cuts</title>
+<meta name="claude:search" content="A 3D barber shop game. Customers walk in with a photo of the haircut they want, and you cut it with clippers, scissors, gel and dye while answering their small talk with the most unhinged reply. Good cuts earn coins, bad cuts lose them, and coins buy tools, decor, walls and chairs. Also: haircut simulator, barbershop tycoon, hair salon game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
+<style>
+:root{--red:#d7263d;--redd:#a81529;--blue:#1f4fb0;--ink:#1b2a52;--soft:#e8effa;--gold:#ffc42e;--w:#fff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#1b2a52;color:var(--ink);color-scheme:light;font:700 16px/1.4 Figtree,system-ui,sans-serif;overflow:hidden;position:relative;-webkit-user-select:none;user-select:none}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,h2,.big{font-family:"Lilita One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+p{margin:0;font-weight:500}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:12px;padding:8px 14px;background:var(--soft)}
+button:hover{filter:brightness(.96)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.red{background:var(--red);color:#fff;box-shadow:0 4px 0 var(--redd)}
+.red:active{transform:translateY(3px);box-shadow:0 1px 0 var(--redd)}
+.card{position:absolute;background:var(--w);border-radius:20px;box-shadow:0 10px 30px #0b153855}
+.coin{display:inline-block;width:1.05em;height:1.05em;border-radius:50%;background:radial-gradient(circle at 50% 50%,#ffdf80 0 38%,#f0a500 40% 48%,var(--gold) 50%);vertical-align:-.17em;margin-right:.25em}
+
+#top{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+#top>*{pointer-events:auto;background:var(--w);border-radius:14px;padding:8px 14px;min-height:44px;box-shadow:0 4px 14px #0b153840}
+#coins{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#who{flex:0 1 250px;font-size:14px;line-height:1.2}
+#who div{height:8px;border-radius:4px;background:var(--soft);margin-top:5px;overflow:hidden}
+#who i{display:block;height:100%;background:var(--red);border-radius:4px}
+#mute{padding:8px;width:44px}
+#mute svg{width:24px;height:24px;display:block;margin:auto}
+
+#title{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:14px;padding:20px 16px 5vh;text-align:center;pointer-events:none;background:linear-gradient(#1b2a5200 45%,#1b2a52e6 82%)}
+#title>*{pointer-events:auto}
+#title h1{font-size:clamp(46px,9vw,92px);color:#fff}
+#title p{color:#fff;max-width:46ch;font-size:17px}
+#title .red{font:400 26px/1 "Lilita One",Impact,sans-serif;padding:16px 34px;border-radius:16px}
+#reset{background:none;color:#dbe6ff;text-decoration:underline;font-size:14px}
+
+/* photo: the shots are see-through windows, the game draws the 3D portrait behind them */
+.shot{display:block;border:0;background:none;padding:0;border-radius:0}
+#ref{position:absolute;right:12px;top:12px;width:clamp(124px,17vw,210px);border-radius:6px;transform:rotate(0);box-shadow:0 8px 24px #0b153866}
+#ref .shot{width:100%;aspect-ratio:1/1.08;border:7px solid #fff;border-bottom:0;border-radius:6px 6px 0 0;min-height:0}
+#ref p{background:#fff;padding:5px 9px 9px;font-size:13px;line-height:1.25;border-radius:0 0 6px 6px}
+#ref b{display:block;font:400 17px/1.1 "Lilita One",Impact,sans-serif}
+#match{margin-top:4px;font-weight:800;color:var(--red);display:block}
+
+#ask{position:absolute;left:50%;bottom:max(16px,3vh);transform:translateX(-50%);width:min(760px,calc(100% - 24px));display:grid;gap:10px}
+#ask{z-index:4}.peek :is(#dock,#chat,.spin,#hint){visibility:hidden}
+#photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));justify-self:center;width:min(560px,100%);box-shadow:0 10px 30px #0b153866;border-radius:8px}
+#photos figure{margin:0}
+#photos .shot{aspect-ratio:1/1.05;border:8px solid #fff;border-bottom:0}
+#photos figcaption{background:#fff;text-align:center;font-size:14px;padding:3px 0 7px}
+#photos figure:first-child figcaption{border-radius:0 0 0 8px}#photos figure:last-child figcaption{border-radius:0 0 8px 0}
+#ask .say{position:static;padding:16px 18px;display:grid;grid-template-columns:1fr auto;gap:6px 16px;align-items:center}
+#ask h2{font-size:22px;color:var(--red)}
+#ask p{font-size:17px;grid-column:1}
+#ask .note{font-size:15px;font-weight:700}
+#ask .red{grid-column:2;grid-row:1/4;font-size:18px;padding:12px 20px}
+
+#chat{left:16px;top:50%;transform:translateY(-50%);width:336px;padding:14px;display:grid;gap:8px}
+#chat h2{font-size:17px;color:var(--red)}
+#line{font-size:18px;font-weight:700;line-height:1.3}
+#choices{display:grid;gap:7px}
+#choices button{text-align:left;font-size:15px;line-height:1.25;background:var(--blue);color:#fff;padding:9px 13px}
+#choices button.no{text-decoration:line-through;opacity:.4}
+#choices button.yes{background:var(--gold);color:var(--ink)}
+#choices button.bad{background:#8d97ad}
+#time{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}#time i{display:block;height:100%;background:var(--gold)}
+#chat.final{left:50%;top:auto;bottom:max(16px,3vh);transform:translateX(-50%);width:min(620px,calc(100% - 24px))}
+
+#dock{left:50%;bottom:12px;transform:translateX(-50%);padding:10px;display:grid;gap:8px;width:min(720px,calc(100% - 24px))}
+#dock .row{display:flex;gap:6px;justify-content:center}
+#dock .row>*{flex:1 1 0}
+#dock button{padding:6px 8px;font-size:15px;line-height:1.1}
+#dock button.on{background:var(--ink);color:#fff}
+#dock .red{flex:1.2 1 0}
+#opts{display:flex;gap:6px;flex:3 1 0!important}#opts button{flex:1 1 0}
+#opts p{align-self:center;font-size:14px;padding:0 6px}
+#opts .sw{border:4px solid #fff;box-shadow:0 0 0 2px #c9d4ea;padding:0;font-size:0}#opts .sw.on{box-shadow:0 0 0 3px var(--ink)}
+#sizes{display:flex;gap:4px;flex:1.6 1 0!important}#sizes button{flex:1 1 0;padding:0;display:grid;place-items:center}
+#sizes i{border-radius:50%;background:currentColor;display:block}
+.spin{position:absolute;width:52px;height:52px;border-radius:50%;padding:0;background:#fffffff2;box-shadow:0 4px 14px #0b153840;transform:translate(-50%,-50%);touch-action:none}
+.spin svg{width:28px;height:28px;display:block;margin:auto}
+#hint{position:absolute;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:8px 14px;font-size:15px;text-align:center;width:max-content;max-width:min(420px,calc(100% - 150px));pointer-events:none}
+
+#bill{left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 24px));padding:20px;display:grid;gap:12px;max-height:calc(100% - 24px);overflow:auto}
+#bill h2{font-size:32px}
+#bill dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:7px 12px;font-weight:500}
+#bill dd{margin:0;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+#bill dd.neg{color:var(--red)}
+#bill .sum{border-top:3px solid var(--ink);padding-top:9px;font-size:21px;font-weight:800}
+#stars{display:flex;gap:4px}#stars svg{width:34px;height:34px}
+#bill .row{display:flex;gap:8px}#bill .row>*{flex:1}
+
+#shop{right:12px;top:12px;bottom:12px;width:min(390px,calc(100% - 24px));display:flex;flex-direction:column;padding:16px 0 0;overflow:hidden}
+#shop header{display:flex;justify-content:space-between;align-items:center;padding:0 16px}
+#shop h2{font-size:28px}
+#tabs{display:flex;gap:5px;padding:10px 16px;overflow-x:auto;flex:none}#tabs button{flex:1 0 auto;padding:6px;font-size:14px}#tabs .on{background:var(--ink);color:#fff}
+#list{flex:1;overflow-y:auto;padding:0 16px 10px;display:grid;gap:8px;align-content:start}
+.it{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;background:var(--soft);border-radius:14px;padding:10px 12px}
+.it .pic{width:44px;height:44px;border-radius:10px;grid-row:1/3;border:3px solid #fff}
+.it:not(:has(.pic)){grid-template-columns:1fr auto}
+.it b{font-size:16px;line-height:1.2}.it span{font-size:14px;font-weight:500;line-height:1.25}
+.it button{grid-row:1/3;grid-column:-2;background:var(--blue);color:#fff;min-width:84px;white-space:nowrap}
+.it button.own{background:#fff;color:var(--ink)}
+#list label{display:grid;gap:6px}#list input{font:400 20px "Lilita One",Impact,sans-serif;color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:10px 12px;width:100%;background:#fff}
+#shop footer{padding:12px 16px 16px}#shop footer button{width:100%;font-size:19px}
+#toast{position:absolute;left:50%;top:78px;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;pointer-events:none;width:max-content;max-width:calc(100% - 24px)}
+#toast div{font:400 24px/1 "Lilita One",Impact,sans-serif;background:var(--gold);color:var(--ink);padding:9px 16px;border-radius:14px;animation:pop 1.9s both}
+#toast .neg{background:var(--red);color:#fff}
+@keyframes pop{0%{opacity:0;transform:translateY(18px) scale(.7)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
+#score{position:absolute;left:50%;top:16%;transform:translateX(-50%);color:#fff;text-align:center;pointer-events:none;text-shadow:0 3px 0 var(--ink),0 0 18px var(--ink)}
+#score .big{font-size:clamp(54px,10vw,96px)}
+
+@media(max-width:899px){
+  #chat:not(.final){left:12px;right:12px;width:auto;top:auto;bottom:calc(var(--dock,150px) + 20px);transform:none;padding:10px 12px;gap:6px}
+  #line{font-size:16px}#choices{gap:5px}#choices button{font-size:14px;min-height:40px;padding:5px 11px}
+  #chat h2{display:none}
+  #dock .row{flex-wrap:nowrap}#dock button{font-size:14px;padding:4px}
+}
+@media(max-width:599px){
+  #shop{left:12px;right:12px;width:auto;top:42%}
+  #ask .say{grid-template-columns:1fr}#ask .red{grid-column:1;grid-row:auto}
+  #who{flex:0 1 128px;font-size:13px;padding:7px 10px}#coins{padding:8px 11px;font-size:17px}
+  #tools button{font-size:13px}
+  #ref{width:112px}#refT{display:none}#ref .shot{border-width:5px 5px 0}#top.slim{right:132px}#who span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mute{flex:none}#top{gap:6px}
+}
+@media(prefers-reduced-motion:reduce){#toast div{animation-name:none;animation-duration:1.9s}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D barber shop"></canvas>
+
+<div id="top" hidden>
+  <div id="coins"><span class="coin"></span><span id="cn">0</span></div>
+  <div id="who" hidden><span id="whoN"></span><div title="Patience"><i id="pat"></i></div></div>
+  <button id="mute" aria-label="Sound on or off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="mw" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+</div>
+
+<div id="title">
+  <h1>Crazy good cuts</h1>
+  <p>Copy the photo. Cut the hair. When they make small talk, never give the normal answer.</p>
+  <button class="red" id="start" disabled>Loading...</button>
+  <button id="reset" hidden>Start over from zero</button>
+</div>
+
+<div id="ref" hidden>
+  <button class="shot" id="refS" aria-label="See the photo from every side"></button>
+  <p><b id="refN"></b><span id="refT"></span><span id="match" hidden></span></p>
+</div>
+
+<div id="ask" hidden>
+  <div id="photos"><figure><div class="shot" data-y="0"></div><figcaption>Front</figcaption></figure><figure><div class="shot" data-y="-1.45"></div><figcaption>Side</figcaption></figure><figure><div class="shot" data-y="3.14159"></div><figcaption>Back</figcaption></figure></div>
+  <div class="card say"><h2 id="askN"></h2><p id="askT"></p><p class="note" id="askR"></p><button class="red" id="go">Take a seat</button></div>
+</div>
+
+<div id="chat" class="card" hidden><h2 id="chatN"></h2><div id="line" aria-live="polite"></div><div id="time"><i id="tm"></i></div><div id="choices"></div></div>
+
+<button class="spin" id="sl" aria-label="Turn the chair left" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 5 0 1 0 7-5H6M9 3.5 5.5 7 9 10.5"/></svg></button>
+<button class="spin" id="sr" aria-label="Turn the chair right" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12a7 5 0 1 1-7-5h6M15 3.5 18.5 7 15 10.5"/></svg></button>
+<div id="hint" hidden>Drag on the hair to cut it. Drag beside the head to turn the chair.</div>
+
+<div id="dock" class="card" hidden>
+  <div class="row" id="tools"></div>
+  <div class="row"><div id="opts"></div><div id="sizes"></div></div>
+  <div class="row"><button id="topv">View from above</button><button id="specs" hidden>Barber vision</button><button class="red" id="done">Finish haircut</button></div>
+</div>
+
+<div id="score" hidden><div class="big" id="pct"></div><div class="big" id="verdict" style="font-size:30px"></div></div>
+<div id="toast"></div>
+
+<div id="bill" class="card" hidden><h2 id="billH"></h2><div id="stars" role="img"></div><dl id="billL"></dl><div class="row"><button id="toShop">Visit the shop</button><button class="red" id="next">Next customer</button></div></div>
+
+<section id="shop" class="card" hidden><header><h2>Shop upgrades</h2><div style="font-size:20px"><span class="coin"></span><span id="cn2">0</span></div></header>
+  <div id="tabs"></div><div id="list"></div><footer><button class="red" id="open">Open for the next customer</button></footer></section>
+
+<script src="lib/three.min.js"></script>
+<script src="js/dialogue.js"></script>
+<script src="js/customers.js"></script>
+<script src="js/people.js"></script>
+<script src="js/room.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
